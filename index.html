@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grid Image Processor</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Grid Image Processor</h1>
+            <p>Upload an 80×80 black-and-white grid image and remap it to a configurable target grid</p>
+        </header>
+
+        <main>
+            <!-- Input Section -->
+            <section class="input-section">
+                <h2>1. Input / Upload</h2>
+                <div class="upload-area">
+                    <input type="file" id="imageInput" accept=".png,.jpg,.jpeg,.svg" />
+                    <label for="imageInput" class="upload-label">
+                        <div class="upload-content">
+                            <span class="upload-icon">📁</span>
+                            <span>Click to upload image (PNG/JPG)</span>
+                            <span class="upload-hint">80×80 black/white grid recommended</span>
+                        </div>
+                    </label>
+                </div>
+
+                <div class="threshold-control">
+                    <label for="threshold">Threshold:</label>
+                    <input type="range" id="threshold" min="80" max="160" value="128" />
+                    <span id="thresholdValue" class="help-text">128</span>
+                    <label style="margin-left:20px; display:flex; align-items:center; gap:8px;">
+                        <input type="checkbox" id="verifyAlignment" /> Verify alignment (show gridlines)
+                    </label>
+                </div>
+
+                <details class="advanced-section">
+                    <summary>Advanced: Source Grid Size</summary>
+                    <div class="grid-size-controls">
+                        <label>
+                            Source Rows: <input type="number" id="sourceRows" value="80" min="1" max="200" />
+                        </label>
+                        <label>
+                            Source Columns: <input type="number" id="sourceCols" value="80" min="1" max="200" />
+                        </label>
+                    </div>
+                </details>
+            </section>
+
+            <!-- UI Controls Section -->
+            <section class="controls-section">
+                <h2>2. Target Grid Configuration</h2>
+                <div class="target-controls">
+                    <div class="control-group">
+                        <label for="targetRows">Target Rows:</label>
+                        <input type="number" id="targetRows" value="50" min="1" max="500" />
+                    </div>
+                    <div class="control-group">
+                        <label for="targetCols">Target Columns:</label>
+                        <input type="number" id="targetCols" value="25" min="1" max="500" />
+                    </div>
+                    <div class="control-group">
+                        <label for="fillPolicy">Fill Policy:</label>
+                        <select id="fillPolicy">
+                            <option value="truncate">Truncate</option>
+                            <option value="pad">Pad with 0s</option>
+                            <option value="wrap">Wrap-around</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="order-info">
+                    <strong>Order Info:</strong> Order is fixed: <strong>left→right within a row, rows go top→bottom</strong>
+                </div>
+
+                <div class="status-info" id="statusInfo">
+                    <span id="sequenceLength">Sequence length: 0</span> | 
+                    <span id="targetCells">Target cells: 0</span> | 
+                    <span id="usedCells">Used: 0</span> | 
+                    <span id="discardedCells">Discarded: 0</span>
+                </div>
+            </section>
+
+            <!-- Process Button -->
+            <section class="process-section">
+                <button id="processBtn" class="process-btn" disabled>Process Image</button>
+                <div id="errorMessage" class="error-message"></div>
+            </section>
+
+            <!-- QA / Mapping Panel -->
+            <section class="qa-section" id="qaSection" style="display:none;">
+                <h2>5. QA / Mapping Check</h2>
+                <div class="qa-controls">
+                    <div class="control-group">
+                        <label for="qaSeqIndex">Sequence index k (1-based):</label>
+                        <input type="number" id="qaSeqIndex" value="1" min="1" />
+                        <button id="qaHighlightBtn" class="process-btn" style="padding:8px 16px;">Highlight in target</button>
+                    </div>
+                    <div class="control-group">
+                        <label>Original position (1-based):</label>
+                        <div class="qa-inline">
+                            <input type="number" id="qaOrigRow" value="1" min="1" />
+                            <span>row</span>
+                            <input type="number" id="qaOrigCol" value="1" min="1" />
+                            <span>col (left→right)</span>
+                            <button id="qaMapOrigBtn" class="process-btn" style="padding:8px 16px;">Map to target</button>
+                        </div>
+                    </div>
+                    <div class="qa-results" id="qaResults"></div>
+                </div>
+            </section>
+            <!-- Visualization Section -->
+            <section class="visualization-section" id="visualizationSection" style="display: none;">
+                <h2>3. Grid Visualization</h2>
+                <div class="grid-container">
+                    <div class="grid-panel">
+                        <h3>Original Grid (80×80)</h3>
+                        <div id="originalGrid" class="grid-display"></div>
+                        <div id="firstRowPreview" class="first-row-preview"></div>
+                        <p class="legend">Traversal: left→right within each row; rows go top→bottom</p>
+                    </div>
+                    <div class="grid-panel">
+                        <h3>Target Grid (<span id="targetGridTitle">100×50</span>)</h3>
+                        <div id="targetGrid" class="grid-display"></div>
+                        <p class="legend">Traversal: left→right within each row; rows go top→bottom</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Export Section -->
+            <section class="export-section" id="exportSection" style="display: none;">
+                <h2>4. Export Options</h2>
+                <div class="export-controls">
+                    <div class="export-group">
+                        <label>
+                            <input type="checkbox" id="csvHeader" /> Include CSV header row
+                        </label>
+                    </div>
+                    <div class="export-buttons">
+                        <button id="downloadCSV" class="export-btn">Download CSV (target grid)</button>
+                        <button id="downloadPNG" class="export-btn">Download PNG (target grid)</button>
+                        <button id="downloadTXT" class="export-btn">Download TXT (sequence)</button>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Tooltip -->
+        <div id="tooltip" class="tooltip"></div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
